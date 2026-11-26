@@ -23,6 +23,9 @@ import Badge from "@/components/shared/ui/Badge";
 import Loader from "@/components/shared/ui/Loader";
 import ImageLightbox from "@/components/shared/ui/ImageLightbox";
 
+const DEFAULT_CHAMBRE_IMAGE =
+  "https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=1200&auto=format&fit=crop";
+
 export default function OwnerChambreDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -31,6 +34,8 @@ export default function OwnerChambreDetailPage() {
   const [loading, setLoading] = useState(true);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  const targetId = (params.chambreId || params.id) as string;
 
   const load = useCallback(async () => {
     try {
@@ -45,7 +50,7 @@ export default function OwnerChambreDetailPage() {
 
       const chambresRes = await ownerService.getChambres(hotel._id);
       const found = chambresRes.data?.chambres?.find(
-        (c) => c._id === params.chambreId
+        (c) => c._id === targetId
       );
       if (!found) {
         toast.error("Chambre introuvable");
@@ -58,7 +63,7 @@ export default function OwnerChambreDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [params.chambreId, router]);
+  }, [targetId, router]);
 
   useEffect(() => {
     load();
@@ -73,6 +78,15 @@ export default function OwnerChambreDetailPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erreur");
     }
+  };
+
+  const getImageUrl = (url?: string) => {
+    if (!url) return DEFAULT_CHAMBRE_IMAGE;
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    const backendBase =
+      process.env.NEXT_PUBLIC_API_URL?.replace("/api", "") ||
+      "http://localhost:5000";
+    return `${backendBase}${url.startsWith("/") ? "" : "/"}${url}`;
   };
 
   if (loading) return <Loader fullPage />;
@@ -134,8 +148,11 @@ export default function OwnerChambreDetailPage() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={chambre.images[0]}
+                  src={getImageUrl(chambre.images[0])}
                   alt={chambre.nom}
+                  onError={(e) => {
+                    e.currentTarget.src = DEFAULT_CHAMBRE_IMAGE;
+                  }}
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               </Card>
@@ -155,8 +172,11 @@ export default function OwnerChambreDetailPage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={chambre.images[0]}
+                    src={getImageUrl(chambre.images[0])}
                     alt={chambre.nom}
+                    onError={(e) => {
+                      e.currentTarget.src = DEFAULT_CHAMBRE_IMAGE;
+                    }}
                     className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                 </Card>
@@ -178,8 +198,11 @@ export default function OwnerChambreDetailPage() {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={img}
+                        src={getImageUrl(img)}
                         alt={`${chambre.nom} - photo ${i + 2}`}
+                        onError={(e) => {
+                          e.currentTarget.src = DEFAULT_CHAMBRE_IMAGE;
+                        }}
                         className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
                       {isLast && (
@@ -330,7 +353,7 @@ export default function OwnerChambreDetailPage() {
 
       {chambre.images && chambre.images.length > 0 && (
         <ImageLightbox
-          images={chambre.images}
+          images={chambre.images.map(getImageUrl)}
           initialIndex={lightboxIndex}
           isOpen={lightboxOpen}
           onClose={() => setLightboxOpen(false)}

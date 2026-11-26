@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authService } from "@/services/auth.service";
 import {
-  Hotel,
   Mail,
   Lock,
   User,
@@ -35,7 +34,7 @@ export default function RegisterPage() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-      const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (form.password !== form.password_confirm) {
@@ -58,13 +57,7 @@ export default function RegisterPage() {
         return;
       }
 
-      // Si OTP est renvoyé en secours
-      if (response.data?.fallbackOtp) {
-        toast.success(`Votre code OTP est : ${response.data.fallbackOtp}`, { duration: 10000 });
-      } else {
-        toast.success("Inscription réussie ! Vérifiez votre email.");
-      }
-
+      toast.success("Inscription réussie ! Un code de vérification a été envoyé à votre adresse email.");
       sessionStorage.setItem("otp_email", form.email);
       router.push("/auth/verify-otp");
     } catch (error) {
@@ -73,12 +66,13 @@ export default function RegisterPage() {
       setLoading(false);
     }
   };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
-  <Logo size="lg" linkTo="/" />
-</div>
+          <Logo size="lg" linkTo="/" />
+        </div>
 
         <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
@@ -110,7 +104,7 @@ export default function RegisterPage() {
                     value={form.prenom}
                     onChange={handleChange}
                     required
-                    className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                     placeholder="John"
                   />
                 </div>
@@ -125,7 +119,7 @@ export default function RegisterPage() {
                   value={form.nom}
                   onChange={handleChange}
                   required
-                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                   placeholder="Doe"
                 />
               </div>
@@ -143,7 +137,7 @@ export default function RegisterPage() {
                   value={form.email}
                   onChange={handleChange}
                   required
-                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                   placeholder="john@example.com"
                 />
               </div>
@@ -160,13 +154,13 @@ export default function RegisterPage() {
                   name="phone"
                   value={form.phone}
                   onChange={handleChange}
-                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                   placeholder="+229 97 00 00 00"
                 />
               </div>
             </div>
 
-            {/* Mot de passe avec bouton voir/masquer */}
+            {/* Mot de passe */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Mot de passe
@@ -180,29 +174,21 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   required
                   minLength={6}
-                  className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition"
-                  aria-label={
-                    showPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
+                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Confirmation mot de passe avec bouton voir/masquer */}
+            {/* Confirmation mot de passe */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Confirmer le mot de passe
@@ -216,38 +202,21 @@ export default function RegisterPage() {
                   onChange={handleChange}
                   required
                   minLength={6}
-                  className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                  className="w-full pl-9 pr-10 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-gray-900"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition"
-                  aria-label={
-                    showConfirmPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
+                  aria-label={showConfirmPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                 >
-                  {showConfirmPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {/* Indicateur de correspondance */}
               {form.password_confirm && (
-                <p
-                  className={`text-xs mt-1 ${
-                    form.password === form.password_confirm
-                      ? "text-green-600"
-                      : "text-red-600"
-                  }`}
-                >
-                  {form.password === form.password_confirm
-                    ? "✓ Les mots de passe correspondent"
-                    : "✗ Les mots de passe ne correspondent pas"}
+                <p className={`text-xs mt-1 ${form.password === form.password_confirm ? "text-green-600" : "text-red-600"}`}>
+                  {form.password === form.password_confirm ? "✓ Les mots de passe correspondent" : "✗ Les mots de passe ne correspondent pas"}
                 </p>
               )}
             </div>
@@ -255,7 +224,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -269,10 +238,7 @@ export default function RegisterPage() {
 
           <p className="text-center text-sm text-gray-600 mt-6">
             Déjà un compte ?{" "}
-            <Link
-              href="/auth/login"
-              className="text-blue-600 font-medium hover:underline"
-            >
+            <Link href="/auth/login" className="text-blue-600 font-medium hover:underline">
               Se connecter
             </Link>
           </p>

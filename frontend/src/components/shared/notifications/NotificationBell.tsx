@@ -32,12 +32,12 @@ const iconMap: Record<string, React.ReactNode> = {
 };
 
 const couleurStyles: Record<NotificationCouleur, string> = {
-  blue: "bg-blue-100 text-blue-600",
-  green: "bg-green-100 text-green-600",
-  red: "bg-red-100 text-red-600",
-  yellow: "bg-yellow-100 text-yellow-600",
-  purple: "bg-purple-100 text-purple-600",
-  gray: "bg-gray-100 text-gray-600",
+  blue: "bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400",
+  green: "bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-400",
+  red: "bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400",
+  yellow: "bg-yellow-100 text-yellow-600 dark:bg-yellow-900/40 dark:text-yellow-400",
+  purple: "bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-400",
+  gray: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400",
 };
 
 const formatTimeAgo = (date: string) => {
@@ -99,10 +99,10 @@ export default function NotificationBell({
       {/* Bouton cloche */}
       <button
         onClick={() => setOpen(!open)}
-        className="relative p-2 rounded-lg hover:bg-slate-100 transition"
+        className="relative p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
         aria-label="Notifications"
       >
-        <Bell className="w-5 h-5 text-slate-700" />
+        <Bell className="w-5 h-5 text-slate-700 dark:text-slate-300" />
         {nonLues > 0 && (
           <>
             <span
@@ -117,14 +117,25 @@ export default function NotificationBell({
         )}
       </button>
 
-      {/* Dropdown */}
+      {/* Fond sombre pour mobile au clic */}
       {open && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 max-h-[600px] flex flex-col">
+        <div
+          className="fixed inset-0 bg-black/25 z-40 sm:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
+
+      {/* Boîte de Notification (Responsive Mobile + Desktop) */}
+      {open && (
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-88 md:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-50 max-h-[calc(100vh-5rem)] sm:max-h-[550px] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-slate-100">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
             <div>
-              <h3 className="font-bold text-slate-900">Notifications</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                Notifications
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {nonLues > 0
                   ? `${nonLues} non lue${nonLues > 1 ? "s" : ""}`
                   : "Tout est à jour"}
@@ -134,7 +145,7 @@ export default function NotificationBell({
               {nonLues > 0 && (
                 <button
                   onClick={marquerToutesLues}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 transition text-slate-600"
+                  className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition text-slate-600 dark:text-slate-400 cursor-pointer"
                   title="Tout marquer comme lu"
                 >
                   <CheckCheck className="w-4 h-4" />
@@ -142,19 +153,19 @@ export default function NotificationBell({
               )}
               <button
                 onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 transition text-slate-600"
+                className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition text-slate-600 dark:text-slate-400 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Liste */}
-          <div className="flex-1 overflow-y-auto">
+          {/* Liste déroulante */}
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {notifications.length === 0 ? (
               <div className="p-8 text-center">
-                <Bell className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm text-slate-500">
+                <Bell className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
                   Aucune notification pour le moment
                 </p>
               </div>
@@ -162,15 +173,17 @@ export default function NotificationBell({
               notifications.map((notif) => (
                 <div
                   key={notif._id}
-                  className={`group relative p-3 border-b border-slate-100 hover:bg-slate-50 transition cursor-pointer ${
-                    !notif.lue ? "bg-blue-50/30" : ""
+                  className={`group relative p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer ${
+                    !notif.lue
+                      ? "bg-blue-50/40 dark:bg-blue-950/20"
+                      : ""
                   }`}
                   onClick={() => handleClick(notif)}
                 >
                   <div className="flex items-start gap-3">
                     {/* Icône */}
                     <div
-                      className={`p-2 rounded-lg flex-shrink-0 ${
+                      className={`p-2 rounded-xl flex-shrink-0 ${
                         couleurStyles[notif.couleur]
                       }`}
                     >
@@ -181,38 +194,38 @@ export default function NotificationBell({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
                         <p
-                          className={`text-sm ${
+                          className={`text-sm leading-snug ${
                             !notif.lue
-                              ? "font-semibold text-slate-900"
-                              : "text-slate-700"
+                              ? "font-semibold text-slate-900 dark:text-white"
+                              : "text-slate-700 dark:text-slate-300"
                           }`}
                         >
                           {notif.titre}
                         </p>
                         {!notif.lue && (
-                          <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1.5" />
+                          <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />
                         )}
                       </div>
-                      <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-2">
                         {notif.message}
                       </p>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
                         {formatTimeAgo(notif.createdAt)}
                       </p>
                     </div>
 
                     {/* Actions */}
-                    <div className="opacity-0 group-hover:opacity-100 transition flex flex-col gap-1">
+                    <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
                       {!notif.lue && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             marquerLue(notif._id);
                           }}
-                          className="p-1 rounded hover:bg-slate-200 text-slate-500"
+                          className="p-1 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500"
                           title="Marquer comme lu"
                         >
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3.5 h-3.5" />
                         </button>
                       )}
                       <button
@@ -220,10 +233,10 @@ export default function NotificationBell({
                           e.stopPropagation();
                           supprimer(notif._id);
                         }}
-                        className="p-1 rounded hover:bg-red-100 text-red-500"
+                        className="p-1 rounded-md hover:bg-red-100 dark:hover:bg-red-950/50 text-red-500"
                         title="Supprimer"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -234,11 +247,11 @@ export default function NotificationBell({
 
           {/* Footer */}
           {notifications.length > 0 && (
-            <div className="p-3 border-t border-slate-100 text-center">
+            <div className="p-2.5 border-t border-slate-100 dark:border-slate-800 text-center bg-slate-50/50 dark:bg-slate-900/50">
               <Link
                 href="/notifications"
                 onClick={() => setOpen(false)}
-                className="text-xs text-blue-600 hover:underline font-medium"
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
               >
                 Voir toutes les notifications
               </Link>

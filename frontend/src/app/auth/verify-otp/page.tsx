@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authService } from "@/services/auth.service";
 import { useAuthStore } from "@/store/authStore";
-import { Hotel, Loader2, MailCheck } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import Logo from "@/components/shared/ui/Logo";
 
@@ -45,7 +44,7 @@ export default function VerifyOTPPage() {
     e.preventDefault();
     const otpCode = otp.join("");
     if (otpCode.length !== 6) {
-      toast.error("Entrez les 6 chiffres");
+      toast.error("Veuillez entrer les 6 chiffres du code");
       return;
     }
 
@@ -55,14 +54,14 @@ export default function VerifyOTPPage() {
       const { token, utilisateur } = res.data;
       setAuth(utilisateur, token);
       sessionStorage.removeItem("otp_email");
-      toast.success("Compte vérifié !");
+      toast.success("Compte vérifié avec succès !");
 
-      // ✅ REDIRECTION SELON LE RÔLE
+      // Redirection selon le rôle
       if (utilisateur.role === "admin") router.push("/admin");
       else if (utilisateur.role === "owner") router.push("/owner");
       else router.push("/client");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Code invalide");
+      toast.error(error instanceof Error ? error.message : "Code OTP invalide ou expiré");
     } finally {
       setLoading(false);
     }
@@ -72,9 +71,9 @@ export default function VerifyOTPPage() {
     setResending(true);
     try {
       await authService.resendOTP(email);
-      toast.success("Nouveau code envoyé !");
+      toast.success("Un nouveau code a été envoyé à votre adresse email !");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Erreur");
+      toast.error(error instanceof Error ? error.message : "Erreur lors de l'envoi du code");
     } finally {
       setResending(false);
     }
@@ -84,8 +83,8 @@ export default function VerifyOTPPage() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
-  <Logo size="lg" linkTo="/" />
-</div>
+          <Logo size="lg" linkTo="/" />
+        </div>
 
         <div className="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
           <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -93,12 +92,12 @@ export default function VerifyOTPPage() {
           </div>
 
           <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
-            Vérification
+            Vérification de l&apos;email
           </h1>
           <p className="text-sm text-gray-600 text-center mb-6">
-            Nous avons envoyé un code à
+            Nous avons envoyé un code de vérification à
             <br />
-            <span className="font-medium text-gray-900">{email}</span>
+            <span className="font-semibold text-gray-900">{email}</span>
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -115,7 +114,7 @@ export default function VerifyOTPPage() {
                   value={digit}
                   onChange={(e) => handleChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className="w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                  className="w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-gray-900"
                 />
               ))}
             </div>
@@ -123,7 +122,7 @@ export default function VerifyOTPPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+              className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -142,9 +141,9 @@ export default function VerifyOTPPage() {
             <button
               onClick={handleResend}
               disabled={resending}
-              className="text-blue-600 font-medium hover:underline disabled:opacity-50 text-sm"
+              className="text-blue-600 font-medium hover:underline disabled:opacity-50 text-sm cursor-pointer"
             >
-              {resending ? "Envoi..." : "Renvoyer le code"}
+              {resending ? "Envoi en cours..." : "Renvoyer le code"}
             </button>
           </div>
         </div>

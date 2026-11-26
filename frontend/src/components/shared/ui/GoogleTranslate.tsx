@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Globe, Check, Loader2 } from "lucide-react";
 
-// Types pour Google Translate
 declare global {
   interface Window {
     google?: {
@@ -37,19 +36,17 @@ export default function GoogleTranslate({ variant = "light" }: GoogleTranslatePr
   const menuRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
 
-  // Initialiser Google Translate
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
 
-    // Fonction d'initialisation appelée par le script Google
     window.googleTranslateElementInit = () => {
       if (window.google?.translate?.TranslateElement) {
         new window.google.translate.TranslateElement(
           {
             pageLanguage: "fr",
             includedLanguages: languages.map((l) => l.code).join(","),
-            layout: 0, // SIMPLE
+            layout: 0,
             autoDisplay: false,
           },
           "google_translate_element"
@@ -58,18 +55,17 @@ export default function GoogleTranslate({ variant = "light" }: GoogleTranslatePr
       }
     };
 
-    // Charger le script Google Translate
-    const script = document.createElement("script");
-    script.src =
-      "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-    script.async = true;
-    document.body.appendChild(script);
-
-    return () => {
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-    };
+    const existingScript = document.getElementById("google-translate-script");
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.id = "google-translate-script";
+      script.src =
+        "//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.async = true;
+      document.body.appendChild(script);
+    } else {
+      setLoading(false);
+    }
   }, []);
 
   // Fermer au clic extérieur
@@ -98,50 +94,44 @@ export default function GoogleTranslate({ variant = "light" }: GoogleTranslatePr
   }, []);
 
   const changeLanguage = (langCode: string) => {
-    // Supprimer le cookie existant
+    const hostname = window.location.hostname;
+    
+    // Supprimer tous les cookies googtrans existants
     document.cookie = "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
-    document.cookie =
-      "googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=" +
-      window.location.hostname;
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${hostname};`;
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${hostname};`;
 
-    // Définir la nouvelle langue
     if (langCode === "fr") {
-      // Retour au français original
       setCurrentLang("fr");
-      setOpen(false);
-      window.location.reload();
     } else {
       document.cookie = `googtrans=/fr/${langCode}; path=/;`;
-      document.cookie = `googtrans=/fr/${langCode}; path=/; domain=${window.location.hostname};`;
+      document.cookie = `googtrans=/fr/${langCode}; path=/; domain=${hostname};`;
       setCurrentLang(langCode);
-      setOpen(false);
-      window.location.reload();
     }
+    setOpen(false);
+    window.location.reload();
   };
 
-  const currentLanguage = languages.find((l) => l.code === currentLang) || languages[0];
+  const currentLanguage =
+    languages.find((l) => l.code === currentLang) || languages[0];
 
   const buttonClass =
     variant === "dark"
       ? "text-white hover:bg-white/10"
-      : "text-slate-700 hover:bg-slate-100";
+      : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800";
 
   return (
     <>
-      {/* Widget Google caché */}
       <div id="google_translate_element" style={{ display: "none" }} />
 
-      {/* CSS pour cacher le widget Google natif */}
       <style jsx global>{`
         .goog-te-banner-frame,
-        .skiptranslate {
+        .skiptranslate,
+        .goog-te-gadget {
           display: none !important;
         }
         body {
           top: 0 !important;
-        }
-        .goog-te-gadget {
-          display: none !important;
         }
         font {
           background-color: transparent !important;
@@ -149,31 +139,29 @@ export default function GoogleTranslate({ variant = "light" }: GoogleTranslatePr
         }
       `}</style>
 
-      {/* Notre bouton personnalisé */}
       <div className="relative" ref={menuRef}>
         <button
           onClick={() => setOpen(!open)}
-          disabled={loading}
-          className={`flex items-center gap-2 px-3 py-2 rounded-lg transition ${buttonClass} disabled:opacity-50`}
-          aria-label="Change language"
+          className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg transition ${buttonClass} cursor-pointer`}
+          aria-label="Changer de langue"
         >
           {loading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
           ) : (
             <>
-              <Globe className="w-4 h-4" />
-              <span className="text-lg">{currentLanguage.flag}</span>
-              <span className="text-sm font-medium hidden sm:block">
+              <Globe className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+              <span className="text-base leading-none">{currentLanguage.flag}</span>
+              <span className="text-xs font-semibold hidden sm:block">
                 {currentLanguage.code.toUpperCase()}
               </span>
             </>
           )}
         </button>
 
-        {open && !loading && (
-          <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-50 max-h-80 overflow-y-auto">
-            <div className="px-4 py-2 border-b border-slate-100">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        {open && (
+          <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50 max-h-80 overflow-y-auto">
+            <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
+              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                 Choisir la langue
               </p>
             </div>
@@ -181,25 +169,19 @@ export default function GoogleTranslate({ variant = "light" }: GoogleTranslatePr
               <button
                 key={lang.code}
                 onClick={() => changeLanguage(lang.code)}
-                className="w-full flex items-center justify-between px-4 py-2 text-sm hover:bg-slate-50 transition"
+                className="w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-xl">{lang.flag}</span>
-                  <span className="font-medium text-slate-900">
+                  <span className="text-lg">{lang.flag}</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
                     {lang.label}
                   </span>
                 </div>
                 {currentLang === lang.code && (
-                  <Check className="w-4 h-4 text-green-600" />
+                  <Check className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 )}
               </button>
             ))}
-            <div className="px-4 py-2 border-t border-slate-100 mt-1">
-              <p className="text-xs text-slate-400 flex items-center gap-1">
-                <Globe className="w-3 h-3" />
-                Traduit par Google
-              </p>
-            </div>
           </div>
         )}
       </div>

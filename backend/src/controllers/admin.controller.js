@@ -75,146 +75,166 @@ exports.createHotelWithOwner = async (req, res, next) => {
             email
         } = req.body;
 
-        // Validation téléphone hôtel
-        if (!telephone || telephone.trim() === '') {
+        // 1. Validations champs obligatoires
+        if (!nom || !nom.trim()) {
+            return errorResponse(res, "Le nom de l'hôtel est obligatoire.", 400);
+        }
+        if (!ownerEmail || !ownerEmail.trim()) {
+            return errorResponse(res, "L'adresse email du propriétaire est obligatoire.", 400);
+        }
+        if (!ownerNom || !ownerNom.trim() || !ownerPrenom || !ownerPrenom.trim()) {
+            return errorResponse(res, "Le nom et prénom du propriétaire sont obligatoires.", 400);
+        }
+        if (!telephone || !telephone.trim()) {
             return errorResponse(res, "Le numéro de téléphone de l'hôtel est obligatoire.", 400);
         }
 
-        // ✅ VALIDATION EMAIL PROFONDE
-        const { validateEmailDeep } = require('../util/emailValidator');
-        const emailCheck = await validateEmailDeep(ownerEmail);
-        if (!emailCheck.valid) {
-            console.log(`❌ Email owner refusé : ${ownerEmail} - ${emailCheck.error}`);
-            return errorResponse(res, `Email invalide : ${emailCheck.error}`, 400);
+        const cleanOwnerEmail = ownerEmail.trim().toLowerCase();
+
+        // 2. Validation Email sécurisée
+        try {
+            const { validateEmail } = require('../util/emailValidator');
+            const formatCheck = validateEmail(cleanOwnerEmail);
+            if (!formatCheck.valid) {
+                return errorResponse(res, `Email propriétaire invalide : ${formatCheck.error}`, 400);
+            }
+        } catch (e) {
+            const basicRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!basicRegex.test(cleanOwnerEmail)) {
+                return errorResponse(res, "Format d'adresse email propriétaire invalide.", 400);
+            }
         }
 
-        // Vérifier si l'email owner existe déjà
-        const existingUser = await Utilisateur.findOne({ email: ownerEmail });
+        // 3. Vérifier si l'email existe déjà
+        const existingUser = await Utilisateur.findOne({ email: cleanOwnerEmail });
         if (existingUser) {
-            return errorResponse(res, "Cet email est déjà utilisé.", 400);
+            return errorResponse(res, "Cet email est déjà utilisé par un autre compte.", 400);
         }
 
-        // ✅ VALIDATION EMAIL avant tout
-        const { validateEmail, validateEmailDomain } = require('../util/emailValidator');
-
-        const formatCheck = validateEmail(ownerEmail);
-        if (!formatCheck.valid) {
-            return errorResponse(res, `Email invalide : ${formatCheck.error}`, 400);
-        }
-
-        const domainCheck = await validateEmailDomain(ownerEmail);
-        if (!domainCheck.valid) {
-            return errorResponse(res, `Email invalide : ${domainCheck.error}`, 400);
-        }
-
-        // Générer mot de passe
+        // 4. Générer mot de passe temporaire & créer le owner
         const tempPassword = generateRandomPassword();
-        console.log("🔑 Mot de passe généré:", tempPassword);
-
-        // Créer le owner
         const owner = await Utilisateur.create({
-            email: ownerEmail,
+            email: cleanOwnerEmail,
             password: tempPassword,
-            nom: ownerNom,
-            prenom: ownerPrenom,
-            phone: ownerPhone || '',
+            nom: ownerNom.trim(),
+            prenom: ownerPrenom.trim(),
+            phone: ownerPhone ? ownerPhone.trim() : '',
             role: 'owner',
             isVerified: true,
             isActive: true
         });
         console.log("✅ Owner créé:", owner._id);
 
-        // Traiter les images
+        // 5. Traitement des images (Cloudinary ou Local)
         const images = [];
         if (req.files && req.files.length > 0) {
-            const baseUrl = process.env.BACKEND_URL || 'http://localhost:5000';
             for (const file of req.files) {
-                // Stocker l'URL complète accessible depuis le frontend
-                images.push(`/api/uploads/${file.filename}`);
+                // Si Cloudinary est actif, file.path contient l'URL HTTPS Cloudinary
+                // Si stockage local, file.path est le chemin disque et file.filename est le nom de fichier
+                const imageUrl = file.path?.startsWith('http') 
+                    ? file.path 
+                    : (file.secure_url || (file.filename ? `/api/uploads/${file.filename}` : null));
+
+                if (imageUrl) {
+                    images.push(imageUrl);
+                }
             }
         }
-        console.log("🖼️ Images URLs:", images);
-        console.log("🖼️ Images traitées:", images.length);
+        console.log("🖼️ Images traitées:", images);
 
-        // Data hôtel
+        // 6. Gestion du slug unique
+        let baseSlug = slugify(nom, { lower: true, strict: true }) || 'hotel';
+        let uniqueSlug = baseSlug;
+        let counter = 1;
+        while (await Hotel.exists({ slug: uniqueSlug })) {
+            uniqueSlug = `${baseSlug}-${counter}`;
+            counter++;
+        }
+
+        // 7. Parsing de la fourchette de prix
+        let prixMin = 0;
+        let prixMax = 0;
+        if (req.body['fourchettePrix[min]'] !== undefined) {
+            prixMin = parseInt(req.body['fourchettePrix[min]'], 10) || 0;
+        } else if (req.body.fourchettePrixMin !== undefined) {
+            prixMin = parseInt(req.body.fourchettePrixMin, 10) || 0;
+        }
+
+        if (req.body['fourchettePrix[max]'] !== undefined) {
+            prixMax = parseInt(req.body['fourchettePrix[max]'], 10) || 0;
+        } else if (req.body.fourchettePrixMax !== undefined) {
+            prixMax = parseInt(req.body.fourchettePrixMax, 10) || 0;
+        }
+
+        // 8. Données de l'hôtel
         const hotelData = {
-            nom,
-            slug: slugify(nom, { lower: true, strict: true }),
-            description,
-            type,
-            etoiles: parseInt(etoiles),
-            adresse,
-            ville,
-            telephone,
-            email: email || undefined,
+            nom: nom.trim(),
+            slug: uniqueSlug,
+            description: description ? description.trim() : '',
+            type: type || 'hotel',
+            etoiles: parseInt(etoiles, 10) || 1,
+            adresse: adresse ? adresse.trim() : '',
+            ville: ville ? ville.trim() : 'Cotonou',
+            telephone: telephone.trim(),
+            email: email ? email.trim().toLowerCase() : undefined,
             images,
             proprietaire: owner._id,
             estVerifie: true,
             estActif: true,
-            localisation: undefined,
             fourchettePrix: {
-                min: parseInt(req.body['fourchettePrix[min]']) || 0,
-                max: parseInt(req.body['fourchettePrix[max]']) || 0,
+                min: prixMin,
+                max: prixMax,
                 devise: 'XOF'
             }
         };
 
-        console.log("🏨 Data hôtel:", hotelData);
-
-        // Créer l'hôtel
+        // 9. Création de l'hôtel avec Rollback en cas d'erreur
         let hotel;
         try {
             hotel = await Hotel.create(hotelData);
             console.log("✅ Hôtel créé:", hotel._id);
         } catch (hotelError) {
             console.error("❌ Erreur création hôtel:", hotelError.message);
-            // Rollback : supprimer le owner
+            // Rollback : supprimer le owner créé
             await Utilisateur.findByIdAndDelete(owner._id);
-            return errorResponse(res, `Erreur création hôtel: ${hotelError.message}`, 400);
+            return errorResponse(res, `Erreur lors de la création de l'hôtel : ${hotelError.message}`, 400);
         }
 
-        // ⚡ IMPORTANT : Envoyer email en tâche de fond (SANS AWAIT)
-        // Ça évite le timeout si Gmail met trop de temps
+        // 10. Envoi de l'email en tâche de fond (non bloquant)
         sendEmail({
-            to: ownerEmail,
+            to: cleanOwnerEmail,
             subject: '🎉 Bienvenue sur HotelBenin - Vos identifiants',
             html: `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                     <h2 style="color: #667eea;">Bienvenue sur HotelBenin !</h2>
                     <p>Bonjour <strong>${ownerPrenom} ${ownerNom}</strong>,</p>
-                    <p>Votre hôtel <strong>${nom}</strong> a été créé avec succès.</p>
+                    <p>Votre hôtel <strong>${nom}</strong> a été créé avec succès par l'administrateur.</p>
                     <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                        <p><strong>Email :</strong> ${ownerEmail}</p>
-                        <p><strong>Mot de passe :</strong> <code>${tempPassword}</code></p>
+                        <p><strong>Email :</strong> ${cleanOwnerEmail}</p>
+                        <p><strong>Mot de passe temporaire :</strong> <code>${tempPassword}</code></p>
                     </div>
-                    <p>⚠️ Changez votre mot de passe à la première connexion.</p>
-                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/login" style="display: inline-block; background: #667eea; color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none;">Se connecter</a>
+                    <p>⚠️ Nous vous recommandons de changer votre mot de passe dès votre première connexion.</p>
+                    <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/login" style="display: inline-block; background: #667eea; color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: bold;">Se connecter</a>
                 </div>
             `
-        }).then(() => {
-            console.log("✅ Email envoyé à:", ownerEmail);
         }).catch(emailError => {
             console.error('⚠️ Erreur envoi email (non bloquant):', emailError.message);
         });
 
-        // ✅ RÉPONDRE IMMÉDIATEMENT (sans attendre l'email)
-        console.log("✅ === RÉPONSE ENVOYÉE ===");
+        // 11. Notification de bienvenue au propriétaire (non bloquante)
+        createNotification({
+            utilisateurId: owner._id,
+            type: 'nouvel_hotel',
+            titre: '🎉 Bienvenue sur HotelBenin !',
+            message: `Votre hôtel "${nom}" a été créé. Vous pouvez maintenant ajouter vos chambres.`,
+            icone: 'Hotel',
+            couleur: 'purple',
+            lien: '/owner/hotel/chambres/create'
+        }).catch(notifErr => {
+            console.error('⚠️ Erreur notification (non bloquante):', notifErr.message);
+        });
 
-        // ✅ NOTIFICATION à l'owner (bienvenue)
-        // ✅ NOTIFICATION à l'owner (bienvenue)
-        try {
-            await createNotification({
-                utilisateurId: owner._id,
-                type: 'nouvel_hotel',
-                titre: '🎉 Bienvenue sur HotelBenin !',
-                message: `Votre hôtel "${nom}" a été créé. Commencez par ajouter vos chambres.`,
-                icone: 'Hotel',
-                couleur: 'purple',
-                lien: '/owner/hotel/chambres/create'
-            });
-        } catch (notifErr) {
-            console.error('⚠️ Erreur notif (non bloquant):', notifErr.message);
-        }
+        // 12. Réponse de succès immédiate
         return successResponse(res, {
             hotel,
             owner: {
@@ -344,9 +364,6 @@ exports.deleteUser = async (req, res, next) => {
 };
 
 // ============================================
-// SUPPRIMER UN HÔTEL (avec cascade)
-// ============================================
-// ============================================
 // SUPPRIMER UN HÔTEL (avec cascade + supprimer owner)
 // ============================================
 exports.deleteHotel = async (req, res, next) => {
@@ -406,100 +423,59 @@ exports.deleteHotel = async (req, res, next) => {
         await Hotel.findByIdAndDelete(id);
         console.log(`✅ Hôtel ${hotel.nom} supprimé`);
 
-        // ============================================
-        // SUPPRIMER LE PROPRIÉTAIRE (si demandé et pas d'autres hôtels)
-        // ============================================
+        // Supprimer le propriétaire si demandé et sans autres hôtels
         let ownerSupprimeStatus = 'non_supprime';
-        
         if (supprimerOwner && ownerId && !hasOtherHotels) {
-            // Envoyer email AVANT suppression
-            try {
-                await sendEmail({
-                    to: ownerEmail,
-                    subject: '⚠️ Suppression de votre compte HotelBenin',
-                    html: `
-                        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-                            <div style="background: linear-gradient(135deg, #dc2626 0%, #ea580c 100%); padding: 30px; border-radius: 12px 12px 0 0; color: white; text-align: center;">
-                                <h1 style="margin: 0;">Compte fermé</h1>
-                            </div>
-                            <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 12px 12px;">
-                                <p>Bonjour <strong>${ownerNom}</strong>,</p>
-                                <p>Nous vous informons que votre hôtel <strong>"${hotel.nom}"</strong> ainsi que votre compte propriétaire ont été supprimés de la plateforme HotelBenin.</p>
-                                
-                                ${raison ? `
-                                <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0; border-radius: 8px;">
-                                    <p style="margin: 0; color: #991b1b;"><strong>Raison :</strong></p>
-                                    <p style="margin: 5px 0 0 0; color: #7f1d1d;">${raison}</p>
-                                </div>
-                                ` : ''}
-
-                                <div style="background: #eff6ff; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                                    <p style="margin: 0; color: #1e40af; font-weight: bold;">📊 Résumé :</p>
-                                    <ul style="margin: 10px 0; color: #1e3a8a;">
-                                        <li>${nbChambres} chambre(s) supprimée(s)</li>
-                                        <li>${nbReservations} réservation(s) traitée(s)</li>
-                                        <li>${nbAvis} avis supprimé(s)</li>
-                                        <li>Votre compte propriétaire</li>
-                                    </ul>
-                                </div>
-
-                                <p>Vous pouvez toujours créer un <strong>nouveau compte client</strong> si vous souhaitez utiliser HotelBenin en tant que voyageur.</p>
-
-                                <div style="text-align: center; margin: 30px 0;">
-                                    <a href="mailto:contact@hotelbenin.bj" style="display: inline-block; background: #dc2626; color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: bold;">
-                                        Contacter le support
-                                    </a>
-                                </div>
-
-                                <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
-                                <p style="color: #6b7280; font-size: 12px; text-align: center;">
-                                    © ${new Date().getFullYear()} HotelBenin
-                                </p>
-                            </div>
+            sendEmail({
+                to: ownerEmail,
+                subject: '⚠️ Suppression de votre compte HotelBenin',
+                html: `
+                    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                        <div style="background: linear-gradient(135deg, #dc2626 0%, #ea580c 100%); padding: 30px; border-radius: 12px 12px 0 0; color: white; text-align: center;">
+                            <h1 style="margin: 0;">Compte fermé</h1>
                         </div>
-                    `
-                }).catch(e => console.error('Erreur email:', e.message));
-            } catch (e) {
-                console.error('Erreur préparation email:', e.message);
-            }
+                        <div style="background: #f9fafb; padding: 30px; border-radius: 0 0 12px 12px;">
+                            <p>Bonjour <strong>${ownerNom}</strong>,</p>
+                            <p>Nous vous informons que votre hôtel <strong>"${hotel.nom}"</strong> ainsi que votre compte propriétaire ont été supprimés de la plateforme HotelBenin.</p>
+                            ${raison ? `
+                            <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 15px; margin: 20px 0; border-radius: 8px;">
+                                <p style="margin: 0; color: #991b1b;"><strong>Raison :</strong></p>
+                                <p style="margin: 5px 0 0 0; color: #7f1d1d;">${raison}</p>
+                            </div>
+                            ` : ''}
+                            <p>© ${new Date().getFullYear()} HotelBenin</p>
+                        </div>
+                    </div>
+                `
+            }).catch(e => console.error('Erreur email:', e.message));
 
-            // Supprimer le compte
             await Utilisateur.findByIdAndDelete(ownerId);
             console.log(`✅ Compte propriétaire ${ownerNom} supprimé`);
             ownerSupprimeStatus = 'supprime';
         } else if (hasOtherHotels) {
-            // Le propriétaire a d'autres hôtels, on ne supprime pas mais on notifie
-            try {
-                await createNotification({
-                    utilisateurId: ownerId,
-                    type: 'systeme',
-                    titre: '⚠️ Votre hôtel a été supprimé',
-                    message: `L'administrateur a supprimé "${hotel.nom}". Vos autres hôtels restent actifs.`,
-                    icone: 'AlertCircle',
-                    couleur: 'red',
-                });
-            } catch (e) {
-                console.error('⚠️ Erreur notif owner:', e.message);
-            }
+            createNotification({
+                utilisateurId: ownerId,
+                type: 'systeme',
+                titre: '⚠️ Votre hôtel a été supprimé',
+                message: `L'administrateur a supprimé "${hotel.nom}". Vos autres hôtels restent actifs.`,
+                icone: 'AlertCircle',
+                couleur: 'red',
+            }).catch(e => console.error('⚠️ Erreur notif owner:', e.message));
             ownerSupprimeStatus = 'conserve_autres_hotels';
         }
 
         // Notifier les clients avec réservations actives
         for (const resa of reservationsActives) {
             if (resa.utilisateur) {
-                try {
-                    await createNotification({
-                        utilisateurId: resa.utilisateur._id,
-                        type: 'reservation_annulee',
-                        titre: '❌ Votre réservation a été annulée',
-                        message: `L'hôtel "${hotel.nom}" a été supprimé. Votre réservation a été annulée.`,
-                        icone: 'AlertCircle',
-                        couleur: 'red',
-                        lien: '/client'
-                    });
-                } catch (e) {
-                    console.error('⚠️ Erreur notif client:', e.message);
-                }
+                createNotification({
+                    utilisateurId: resa.utilisateur._id,
+                    type: 'reservation_annulee',
+                    titre: '❌ Votre réservation a été annulée',
+                    message: `L'hôtel "${hotel.nom}" a été supprimé. Votre réservation a été annulée.`,
+                    icone: 'AlertCircle',
+                    couleur: 'red',
+                    lien: '/client'
+                }).catch(e => console.error('⚠️ Erreur notif client:', e.message));
             }
         }
 

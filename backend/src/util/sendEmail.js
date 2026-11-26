@@ -7,9 +7,9 @@ const sendEmail = async (options) => {
     }
 
     const transporter = nodemailer.createTransport({
-        host: process.env.EMAIL_HOST || 'smtp-relay.brevo.com',
-        port: parseInt(process.env.EMAIL_PORT) || 587,
-        secure: false,
+        host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+        port: parseInt(process.env.EMAIL_PORT, 10) || 587,
+        secure: parseInt(process.env.EMAIL_PORT, 10) === 465,
         auth: {
             user: process.env.EMAIL_USER,
             pass: process.env.EMAIL_PASS,
@@ -17,8 +17,8 @@ const sendEmail = async (options) => {
         tls: {
             rejectUnauthorized: false
         },
-        connectionTimeout: 5000, // Timeout de 5s max
-        socketTimeout: 5000
+        connectionTimeout: 8000,
+        socketTimeout: 8000
     });
 
     const mailOptions = {
@@ -31,11 +31,10 @@ const sendEmail = async (options) => {
 
     try {
         const info = await transporter.sendMail(mailOptions);
-        console.log(`✅ Email envoyé à : ${options.to} (MessageId: ${info.messageId})`);
+        console.log(`✅ Email envoyé avec succès à : ${options.to}`);
         return info;
     } catch (error) {
         console.error(`❌ Échec envoi email à ${options.to}:`, error.message);
-        // On ne fait pas crash l'application
     }
 };
 
